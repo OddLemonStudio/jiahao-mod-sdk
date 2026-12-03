@@ -7,8 +7,8 @@ public enum WorkshopItemType
 {
     /// <summary>普通收藏品。</summary>
     Collectible,
-    /// <summary>可赠送并获得豪逸奖励的礼物。</summary>
-    Gift
+    /// <summary>使用时可获得豪意奖励的消耗品。</summary>
+    Consumable
 }
 
 /// <summary>社区股票委托方向。</summary>
@@ -62,8 +62,8 @@ public static class WorkshopInventory
     /// <param name="name">物品显示名称，非空且最多 96 个字符。</param>
     /// <param name="description">物品描述，最多 500 个字符，默认为空字符串。</param>
     /// <param name="itemType">物品用途，默认为普通收藏品。</param>
-    /// <param name="stackLimit">堆叠上限，范围为 1 至 999，默认为 99。礼物须大于 1。</param>
-    /// <param name="haoyiReward">每份礼物的豪逸奖励，范围为 0 至 999999，默认为 0。</param>
+    /// <param name="stackLimit">堆叠上限，范围为 1 至 999，默认为 99。消耗品须大于 1。</param>
+    /// <param name="haoyiReward">每份消耗品的豪意奖励，范围为 0 至 999999，默认为 0。</param>
     /// <returns>请求命令。host_result 的 Data 包含带 sdk 命名空间的 id 和输入的 local_id。</returns>
     public static WorkshopCommand Register(
         string requestId, string id, string name, string description = "",
@@ -74,7 +74,7 @@ public static class WorkshopInventory
             type = itemType switch
             {
                 WorkshopItemType.Collectible => "collectible",
-                WorkshopItemType.Gift => "gift",
+                WorkshopItemType.Consumable => "consumable",
                 _ => throw new ArgumentOutOfRangeException(nameof(itemType))
             },
             stack_limit = stackLimit,
@@ -105,6 +105,15 @@ public static class WorkshopInventory
     /// <returns>请求命令。host_result 的 Data 是包含物品变更的事务回执。</returns>
     public static WorkshopCommand Consume(string requestId, string itemId, int quantity = 1, string transactionId = "") =>
         WorkshopHost.Request(requestId, "inventory.consume", new { item_id = itemId, quantity, request_id = transactionId });
+
+    /// <summary>使用已注册的消耗品，扣除社区库存并发放对应的社区豪意奖励。</summary>
+    /// <param name="requestId">本次请求的关联 ID，独立于业务事务 ID。</param>
+    /// <param name="itemId">已注册为 Consumable 的 Mod 本地物品 ID。</param>
+    /// <param name="quantity">使用数量，范围为 1 至 999，默认为 1。</param>
+    /// <param name="transactionId">重试同一业务时复用的事务 ID，语法同 WorkshopProfile.Credit 的 transactionId。默认空字符串，由宿主生成。</param>
+    /// <returns>请求命令。host_result 的 Data 是包含库存和豪意奖励变更的事务回执。</returns>
+    public static WorkshopCommand Use(string requestId, string itemId, int quantity = 1, string transactionId = "") =>
+        WorkshopHost.Request(requestId, "inventory.use", new { item_id = itemId, quantity, request_id = transactionId });
 }
 
 /// <summary>定义和购买当前 Mod 的社区商店商品。</summary>
@@ -135,19 +144,6 @@ public static class WorkshopShop
     /// <returns>请求命令。host_result 的 Data 是包含资金、背包和奖励变更的事务回执。</returns>
     public static WorkshopCommand Purchase(string requestId, string offerId, int quantity = 1, string transactionId = "") =>
         WorkshopHost.Request(requestId, "shop.purchase", new { offer_id = offerId, quantity, request_id = transactionId });
-}
-
-/// <summary>使用当前 Mod 社区背包内的礼物结算送礼奖励。</summary>
-public static class WorkshopGifts
-{
-    /// <summary>赠送已注册的礼物，消耗社区库存并发放对应的社区豪逸奖励。</summary>
-    /// <param name="requestId">本次请求的关联 ID，独立于业务事务 ID。</param>
-    /// <param name="itemId">已注册为 Gift 的 Mod 本地物品 ID。</param>
-    /// <param name="quantity">赠送数量，范围为 1 至 999，默认为 1。</param>
-    /// <param name="transactionId">重试同一业务时复用的事务 ID，语法同 WorkshopProfile.Credit 的 transactionId。默认空字符串，由宿主生成。</param>
-    /// <returns>请求命令。host_result 的 Data 是包含库存和豪逸奖励变更的事务回执。</returns>
-    public static WorkshopCommand Give(string requestId, string itemId, int quantity = 1, string transactionId = "") =>
-        WorkshopHost.Request(requestId, "gift.give", new { item_id = itemId, quantity, request_id = transactionId });
 }
 
 /// <summary>查询和结算当前 Mod 的社区工作活动。</summary>

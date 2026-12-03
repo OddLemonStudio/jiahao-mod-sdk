@@ -108,7 +108,7 @@ ID to request operations. Registering the same definition again is idempotent.
 Changing an existing item or offer definition returns `definition_conflict`.
 Each catalog supports 64 item definitions and 64 offers.
 
-Financial, inventory, gift and work mutations accept an optional
+Financial, inventory and work mutations accept an optional
 `request_id`. Supply a stable ID when retrying the same business action.
 Use the same lower-case ID syntax as community item and offer IDs.
 The host namespaces its transaction receipt by Mod, operation and that ID.
@@ -124,20 +124,20 @@ If omitted or empty, the host generates an ID for the transaction. The outer
 | `inventory.register` | `id`, `name`, `description=""`, `type="collectible"`, `stack_limit=99`, `haoyi_reward=0` | Namespaced `id`, `local_id` |
 | `inventory.list` | `offset=0` | `items`, `count`, `offset`, `next_offset` |
 | `inventory.grant` | `item_id`, `quantity=1`, `request_id` optional | Transaction result |
-| `inventory.consume` | `item_id`, `quantity=1`, `request_id` optional | Transaction result |
+| `inventory.consume` | `item_id`, `quantity=1`, `request_id` optional | Transaction result for inventory deduction |
+| `inventory.use` | `item_id`, `quantity=1`, `request_id` optional | Transaction result for a consumable, including its community Haoyi reward |
 | `shop.register` | `id`, `item_id`, `price_tenths`, `quantity=1` | Namespaced offer `id`, `local_id` |
 | `shop.list` | `offset=0` | `offers`, `count`, `offset`, `next_offset` |
 | `shop.purchase` | `offer_id`, `quantity=1`, `request_id` optional | Transaction result |
-| `gift.give` | `item_id`, `quantity=1`, `request_id` optional | Transaction result, including community gift rewards |
 | `work.status` | Empty | `dollars_tenths`, `cooldown_until`, `now_unix`, `available` |
 | `work.start` | `stake_tenths`, `request_id` optional | Production work settlement result in the community profile |
 
 Credit, spend and work stake amounts range from 1 through 9999999.
 Item names have at most 96 characters and descriptions at most 500.
-Item types are `collectible` and `gift`. Stack limits range from 1 through 999.
-Gifts require a stack limit greater than 1. Gift `haoyi_reward` ranges from 0 through 999999.
+Item types are `collectible` and `consumable`. Stack limits range from 1 through 999.
+Consumables require a stack limit greater than 1. The `haoyi_reward` per consumable ranges from 0 through 999999.
 Unique items can be granted one at a time. Consumption requires a stackable
-item. Grant, consume and gift quantities range from 1 through 999 and respect
+item. Grant, consume and use quantities range from 1 through 999 and respect
 ownership and stack limits. Offer prices range from 0 through 9999999 and an
 offer's supplied quantity from 1 through 999. Purchase quantity ranges from
 1 through 99 and multiplies that offer quantity.
