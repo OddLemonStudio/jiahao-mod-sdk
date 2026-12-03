@@ -12,6 +12,8 @@
 
 配套的嘉豪测试构建可联调[独立画布窗口、画面特效实例和宿主配置组（API 1.5.0 草案）](host-extensions.md)。[夜场牌局](examples/managed-play-window/README.md)演示从 HOHO 打开独立画布。
 
+更新旧 Mod 时，如果使用了衣柜接口，请移除读取或修改穿戴状态的调用，以及对应的物品注册和商店条目，再重新构建。原有的人物注册接口继续可用。
+
 ## C# 调用
 
 按业务选择方法。例如 `WorkshopInventory.Grant` 发放社区物品，`WorkshopMenu.RegisterTree` 注册多级菜单，`WorkshopPetUi.RegisterQuickButton` 添加桌宠按钮。方法参数可以直接通过 IDE 补全查看。1.4.0 中新增的具名方法需要相应 API 版本的游戏构建。

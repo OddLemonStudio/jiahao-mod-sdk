@@ -83,7 +83,7 @@ public sealed class CommunityExample : IWorkshopMod
 
 物品和商品定义的输入 ID 是本地 ID，长度为 1–64，可包含小写 ASCII 字母、数字、`.`、`_` 或 `-`，并以字母或数字开头。宿主返回带命名空间的 ID，例如 `sdk:community_example:token`。后续请求仍传入原始本地 ID。重复注册同一定义具有幂等性，修改已有物品或商品定义会返回 `definition_conflict`。每个目录最多支持 64 项物品定义和 64 项商品。
 
-资金、背包、送礼、换装和工作变更接受可选的 `request_id`。重试同一业务动作时应提供稳定 ID，语法与社区物品和商品的小写 ID 一致。宿主按 Mod、操作和该 ID 划分事务回执。省略或传入空值时，宿主自动生成事务 ID。C# 方法中的 `requestId` 用于关联响应，`transactionId` 用于事务去重。
+资金、背包、送礼和工作变更接受可选的 `request_id`。重试同一业务动作时应提供稳定 ID，语法与社区物品和商品的小写 ID 一致。宿主按 Mod、操作和该 ID 划分事务回执。省略或传入空值时，宿主自动生成事务 ID。C# 方法中的 `requestId` 用于关联响应，`transactionId` 用于事务去重。
 
 | 操作 | 参数 | 成功数据 |
 | --- | --- | --- |
@@ -99,16 +99,13 @@ public sealed class CommunityExample : IWorkshopMod
 | `shop.list` | `offset=0` | `offers`、`count`、`offset`、`next_offset` |
 | `shop.purchase` | `offer_id`、`quantity=1`、可选 `request_id` | 事务结果 |
 | `gift.give` | `item_id`、`quantity=1`、可选 `request_id` | 事务结果，包含社区送礼奖励 |
-| `wardrobe.read` | 空 | `equipped`，槽位到带命名空间物品 ID 的映射 |
-| `wardrobe.equip` | `item_id`、可选 `request_id` | 事务结果，使用 `outfit` 槽位 |
-| `wardrobe.unequip` | 可选 `request_id` | `outfit` 槽位的事务结果 |
 | `work.status` | 空 | `dollars_tenths`、`cooldown_until`、`now_unix`、`available` |
 | `work.start` | `stake_tenths`、可选 `request_id` | 社区档案中的正式工作结算结果 |
 
-入账、支出和工作投入金额范围为 1 至 9999999。物品名称最多 96 个字符，描述最多 500 个字符。物品类型为 `collectible`、`gift` 或 `wearable`。堆叠上限范围为 1 至 999。可穿戴物品要求 `stack_limit=1`，礼物要求堆叠上限大于 1。礼物的 `haoyi_reward` 范围为 0 至 999999。
+入账、支出和工作投入金额范围为 1 至 9999999。物品名称最多 96 个字符，描述最多 500 个字符。物品类型为 `collectible` 或 `gift`。堆叠上限范围为 1 至 999。礼物要求堆叠上限大于 1。礼物的 `haoyi_reward` 范围为 0 至 999999。
 唯一物品每次只能发放一个，消耗操作要求物品可堆叠。发放、消耗和送礼数量范围为 1 至 999，并遵守持有量和堆叠限制。商品价格范围为 0 至 9999999，单份商品的供应数量范围为 1 至 999。购买份数范围为 1 至 99，实际购买数量为份数乘以单份供应数量。
 
-背包条目包含 `item_id`、`display_name`、`description`、`item_type`、`quantity`、`owned` 和 `stack_limit`。其他字段随物品类型变化，包括 `equipped`、`slot`、`haoyi_reward` 和 `available_action`。商品条目包含 `offer_id`、`item_id`、以十分之一刀乐计的 `price_dollars`、`quantity`、`locked`、`lock_reason`、持有状态和可购买数量。事务结果携带正式结算字段，例如 `success`、`reason` 和 `transaction_id`，以及该操作对应的增减量。失败通过 `WorkshopHostResult.Error` 返回。
+背包条目包含 `item_id`、`display_name`、`description`、`item_type`、`quantity`、`owned` 和 `stack_limit`。其他字段随物品类型变化，包括 `haoyi_reward` 和 `available_action`。商品条目包含 `offer_id`、`item_id`、以十分之一刀乐计的 `price_dollars`、`quantity`、`locked`、`lock_reason`、持有状态和可购买数量。事务结果携带正式结算字段，例如 `success`、`reason` 和 `transaction_id`，以及该操作对应的增减量。失败通过 `WorkshopHostResult.Error` 返回。
 
 背包和商品每页最多 12 项，为满足结果大小限制，实际页长可能更短。使用 `next_offset` 继续读取，直至到达 `count`。历史、背包和商品的偏移量范围为 0 至 1000000。
 
@@ -177,7 +174,7 @@ SDK 1.3 的单项菜单注册还支持 `target`。`private` 为默认值，显�
 
 ## 角色、对白、动作、任务与挑战
 
-记录持久保存在各 Mod 的内容命名空间中。ID 与宿主请求 ID 使用相同的稳定键语法。每类最多支持 24 条记录，注册返回已存储记录。角色和对白注册提供作者元数据及气泡对白。动作选择已有且已启用内容包中的表演。注册的可穿戴物品提供社区背包和装备状态。作者头像和服装通过页面的图片资源绘制。
+记录持久保存在各 Mod 的内容命名空间中。ID 与宿主请求 ID 使用相同的稳定键语法。每类最多支持 24 条记录，注册返回已存储记录。角色和对白注册提供作者元数据及气泡对白。动作选择已有且已启用内容包中的表演。作者头像通过页面的图片资源绘制。
 
 | 操作 | 参数 | 成功数据 |
 | --- | --- | --- |

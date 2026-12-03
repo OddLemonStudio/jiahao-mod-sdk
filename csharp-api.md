@@ -177,8 +177,8 @@ return [WorkshopInventory.Grant("reward", itemId: "postcard", quantity: 2)];
 
 | 方法签名 | 用途和参数 | 执行结果 |
 | --- | --- | --- |
-| `WorkshopCommand Register(string requestId, string id, string name, string description = "", WorkshopItemType itemType = WorkshopItemType.Collectible, int stackLimit = 99, int haoyiReward = 0)` | 持久注册物品定义。相同 ID 的定义须保持一致，最多注册 64 种物品。<br>`id` — Mod 内的物品 ID，1 至 64 个小写字母、数字、点、下划线或短横线，首字符为字母或数字。<br>`name` — 物品显示名称，非空且最多 96 个字符。<br>`description` — 物品描述，最多 500 个字符，默认为空字符串。<br>`itemType` — 物品用途，默认为普通收藏品。<br>`stackLimit` — 堆叠上限，范围为 1 至 999，默认为 99。穿戴物品须为 1，礼物须大于 1。<br>`haoyiReward` — 每份礼物的豪逸奖励，范围为 0 至 999999，默认为 0。 | 请求命令。host_result 的 Data 包含带 sdk 命名空间的 id 和输入的 local_id。 |
-| `WorkshopCommand List(string requestId, int offset = 0)` | 分页读取社区背包，每页最多 12 项，并包含数量和装备状态。<br>`offset` — 从零开始的偏移，范围为 0 至 1000000，默认为 0。继续分页时使用上次结果的 next_offset。 | 请求命令。host_result 的 Data 包含 items、count、offset 和 next_offset。 |
+| `WorkshopCommand Register(string requestId, string id, string name, string description = "", WorkshopItemType itemType = WorkshopItemType.Collectible, int stackLimit = 99, int haoyiReward = 0)` | 持久注册物品定义。相同 ID 的定义须保持一致，最多注册 64 种物品。<br>`id` — Mod 内的物品 ID，1 至 64 个小写字母、数字、点、下划线或短横线，首字符为字母或数字。<br>`name` — 物品显示名称，非空且最多 96 个字符。<br>`description` — 物品描述，最多 500 个字符，默认为空字符串。<br>`itemType` — 物品用途，默认为普通收藏品。<br>`stackLimit` — 堆叠上限，范围为 1 至 999，默认为 99。礼物须大于 1。<br>`haoyiReward` — 每份礼物的豪逸奖励，范围为 0 至 999999，默认为 0。 | 请求命令。host_result 的 Data 包含带 sdk 命名空间的 id 和输入的 local_id。 |
+| `WorkshopCommand List(string requestId, int offset = 0)` | 分页读取社区背包，每页最多 12 项，并包含物品数量。<br>`offset` — 从零开始的偏移，范围为 0 至 1000000，默认为 0。继续分页时使用上次结果的 next_offset。 | 请求命令。host_result 的 Data 包含 items、count、offset 和 next_offset。 |
 | `WorkshopCommand Grant(string requestId, string itemId, int quantity = 1, string transactionId = "")` | 向社区背包发放已注册的物品，受物品堆叠上限约束。<br>`itemId` — 注册时使用的 Mod 本地物品 ID。<br>`quantity` — 发放数量，范围为 1 至 999，默认为 1。唯一物品每次只能发放 1 个。<br>`transactionId` — 重试同一业务时复用的事务 ID，语法同 WorkshopProfile.Credit 的 transactionId。默认空字符串，由宿主生成。 | 请求命令。host_result 的 Data 是包含物品变更的事务回执。 |
 | `WorkshopCommand Consume(string requestId, string itemId, int quantity = 1, string transactionId = "")` | 从社区背包消耗可堆叠物品，数量不足时由宿主拒绝。<br>`itemId` — 注册时使用的 Mod 本地物品 ID，物品堆叠上限须大于 1。<br>`quantity` — 消耗数量，范围为 1 至 999，默认为 1。<br>`transactionId` — 重试同一业务时复用的事务 ID，语法同 WorkshopProfile.Credit 的 transactionId。默认空字符串，由宿主生成。 | 请求命令。host_result 的 Data 是包含物品变更的事务回执。 |
 
@@ -199,16 +199,6 @@ return [WorkshopInventory.Grant("reward", itemId: "postcard", quantity: 2)];
 | 方法签名 | 用途和参数 | 执行结果 |
 | --- | --- | --- |
 | `WorkshopCommand Give(string requestId, string itemId, int quantity = 1, string transactionId = "")` | 赠送已注册的礼物，消耗社区库存并发放对应的社区豪逸奖励。<br>`itemId` — 已注册为 Gift 的 Mod 本地物品 ID。<br>`quantity` — 赠送数量，范围为 1 至 999，默认为 1。<br>`transactionId` — 重试同一业务时复用的事务 ID，语法同 WorkshopProfile.Credit 的 transactionId。默认空字符串，由宿主生成。 | 请求命令。host_result 的 Data 是包含库存和豪逸奖励变更的事务回执。 |
-
-### `WorkshopWardrobe`
-
-读取和调整当前 Mod 的社区穿戴槽位。 [源码](sdk/WorkshopEconomy.cs)
-
-| 方法签名 | 用途和参数 | 执行结果 |
-| --- | --- | --- |
-| `WorkshopCommand Read(string requestId)` | 读取社区角色的当前装备槽位。 | 请求命令。host_result 的 Data 包含 equipped，将槽位映射到带命名空间的物品 ID。 |
-| `WorkshopCommand Equip(string requestId, string itemId, string transactionId = "")` | 把社区背包中已拥有的穿戴物品装备到 outfit 槽位。<br>`itemId` — 已注册为 Wearable 且拥有的 Mod 本地物品 ID。<br>`transactionId` — 重试同一业务时复用的事务 ID，语法同 WorkshopProfile.Credit 的 transactionId。默认空字符串，由宿主生成。 | 请求命令。host_result 的 Data 是装备变更的事务回执。 |
-| `WorkshopCommand Unequip(string requestId, string transactionId = "")` | 卸下社区角色 outfit 槽位中的装备。<br>`transactionId` — 重试同一业务时复用的事务 ID，语法同 WorkshopProfile.Credit 的 transactionId。默认空字符串，由宿主生成。 | 请求命令。host_result 的 Data 是 outfit 槽位变更的事务回执。 |
 
 ### `WorkshopWork`
 
@@ -681,7 +671,6 @@ return [WorkshopInventory.Grant("reward", itemId: "postcard", quantity: 2)];
 | --- | --- |
 | `Collectible` | 普通收藏品。 |
 | `Gift` | 可赠送并获得豪逸奖励的礼物。 |
-| `Wearable` | 占用 outfit 槽位的唯一穿戴物品。 |
 
 ### `WorkshopMenuActionTarget`
 

@@ -22,6 +22,8 @@ availability and a Steam game update are separate delivery steps.
 
 [Draft host extensions (API 1.5.0)](host-extensions.md) cover standalone canvas windows, visual effect instances, and grouped host settings. The [play window example](examples/managed-play-window/README.md) requires a matching game build.
 
+When updating a mod that used the wardrobe API, remove calls that read or change equipment, remove the corresponding item and shop registrations, and rebuild. Existing character registrations continue to work.
+
 ## C# API
 
 Use the SDK methods for each feature. For example, `WorkshopInventory.Grant` grants an item, `WorkshopMenu.RegisterTree` adds a nested menu, and `WorkshopPetUi.RegisterQuickButton` adds a pet shortcut. The SDK builds an XML documentation file for IDE signature help. Each method and Mod declares its minimum host API version; existing SDK methods remain available on compatible older game builds.

@@ -108,7 +108,7 @@ ID to request operations. Registering the same definition again is idempotent.
 Changing an existing item or offer definition returns `definition_conflict`.
 Each catalog supports 64 item definitions and 64 offers.
 
-Financial, inventory, gift, wardrobe and work mutations accept an optional
+Financial, inventory, gift and work mutations accept an optional
 `request_id`. Supply a stable ID when retrying the same business action.
 Use the same lower-case ID syntax as community item and offer IDs.
 The host namespaces its transaction receipt by Mod, operation and that ID.
@@ -129,17 +129,13 @@ If omitted or empty, the host generates an ID for the transaction. The outer
 | `shop.list` | `offset=0` | `offers`, `count`, `offset`, `next_offset` |
 | `shop.purchase` | `offer_id`, `quantity=1`, `request_id` optional | Transaction result |
 | `gift.give` | `item_id`, `quantity=1`, `request_id` optional | Transaction result, including community gift rewards |
-| `wardrobe.read` | Empty | `equipped`, a slot-to-namespaced-item map |
-| `wardrobe.equip` | `item_id`, `request_id` optional | Transaction result, using the `outfit` slot |
-| `wardrobe.unequip` | `request_id` optional | Transaction result for the `outfit` slot |
 | `work.status` | Empty | `dollars_tenths`, `cooldown_until`, `now_unix`, `available` |
 | `work.start` | `stake_tenths`, `request_id` optional | Production work settlement result in the community profile |
 
 Credit, spend and work stake amounts range from 1 through 9999999.
 Item names have at most 96 characters and descriptions at most 500.
-Item types are `collectible`, `gift` and `wearable`. Stack limits range from 1
-through 999. Wearables require `stack_limit=1`, gifts require a stack limit
-greater than 1. Gift `haoyi_reward` ranges from 0 through 999999.
+Item types are `collectible` and `gift`. Stack limits range from 1 through 999.
+Gifts require a stack limit greater than 1. Gift `haoyi_reward` ranges from 0 through 999999.
 Unique items can be granted one at a time. Consumption requires a stackable
 item. Grant, consume and gift quantities range from 1 through 999 and respect
 ownership and stack limits. Offer prices range from 0 through 9999999 and an
@@ -148,7 +144,7 @@ offer's supplied quantity from 1 through 999. Purchase quantity ranges from
 
 Inventory entries include `item_id`, `display_name`, `description`, `item_type`,
 `quantity`, `owned` and `stack_limit`. Additional fields depend on item type,
-including `equipped`, `slot`, `haoyi_reward` and `available_action`.
+including `haoyi_reward` and `available_action`.
 Offer entries include `offer_id`, `item_id`, `price_dollars` in tenths,
 `quantity`, `locked`, `lock_reason`, ownership and purchase capacity.
 Transaction results carry production settlement fields such as `success`,
@@ -255,8 +251,7 @@ Records persist in their Mod's content namespace. IDs follow the same stable
 key syntax as host request IDs. Each category supports 24 records. Registration
 returns the stored record. Character and dialogue registration supplies author
 metadata and bubble dialogue. Actions select existing enabled content-pack
-performances. A registered wearable supplies community inventory/equipment
-state. Render authored portraits and outfits through your page's image assets.
+performances. Render authored portraits through your page's image assets.
 
 | Operation | Arguments | Successful data |
 | --- | --- | --- |

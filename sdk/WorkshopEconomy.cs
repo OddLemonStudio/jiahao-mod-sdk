@@ -8,9 +8,7 @@ public enum WorkshopItemType
     /// <summary>普通收藏品。</summary>
     Collectible,
     /// <summary>可赠送并获得豪逸奖励的礼物。</summary>
-    Gift,
-    /// <summary>占用 outfit 槽位的唯一穿戴物品。</summary>
-    Wearable
+    Gift
 }
 
 /// <summary>社区股票委托方向。</summary>
@@ -64,7 +62,7 @@ public static class WorkshopInventory
     /// <param name="name">物品显示名称，非空且最多 96 个字符。</param>
     /// <param name="description">物品描述，最多 500 个字符，默认为空字符串。</param>
     /// <param name="itemType">物品用途，默认为普通收藏品。</param>
-    /// <param name="stackLimit">堆叠上限，范围为 1 至 999，默认为 99。穿戴物品须为 1，礼物须大于 1。</param>
+    /// <param name="stackLimit">堆叠上限，范围为 1 至 999，默认为 99。礼物须大于 1。</param>
     /// <param name="haoyiReward">每份礼物的豪逸奖励，范围为 0 至 999999，默认为 0。</param>
     /// <returns>请求命令。host_result 的 Data 包含带 sdk 命名空间的 id 和输入的 local_id。</returns>
     public static WorkshopCommand Register(
@@ -77,14 +75,13 @@ public static class WorkshopInventory
             {
                 WorkshopItemType.Collectible => "collectible",
                 WorkshopItemType.Gift => "gift",
-                WorkshopItemType.Wearable => "wearable",
                 _ => throw new ArgumentOutOfRangeException(nameof(itemType))
             },
             stack_limit = stackLimit,
             haoyi_reward = haoyiReward
         });
 
-    /// <summary>分页读取社区背包，每页最多 12 项，并包含数量和装备状态。</summary>
+    /// <summary>分页读取社区背包，每页最多 12 项，并包含物品数量。</summary>
     /// <param name="requestId">本次请求的关联 ID。</param>
     /// <param name="offset">从零开始的偏移，范围为 0 至 1000000，默认为 0。继续分页时使用上次结果的 next_offset。</param>
     /// <returns>请求命令。host_result 的 Data 包含 items、count、offset 和 next_offset。</returns>
@@ -151,31 +148,6 @@ public static class WorkshopGifts
     /// <returns>请求命令。host_result 的 Data 是包含库存和豪逸奖励变更的事务回执。</returns>
     public static WorkshopCommand Give(string requestId, string itemId, int quantity = 1, string transactionId = "") =>
         WorkshopHost.Request(requestId, "gift.give", new { item_id = itemId, quantity, request_id = transactionId });
-}
-
-/// <summary>读取和调整当前 Mod 的社区穿戴槽位。</summary>
-public static class WorkshopWardrobe
-{
-    /// <summary>读取社区角色的当前装备槽位。</summary>
-    /// <param name="requestId">本次请求的关联 ID。</param>
-    /// <returns>请求命令。host_result 的 Data 包含 equipped，将槽位映射到带命名空间的物品 ID。</returns>
-    public static WorkshopCommand Read(string requestId) =>
-        WorkshopHost.Request(requestId, "wardrobe.read");
-
-    /// <summary>把社区背包中已拥有的穿戴物品装备到 outfit 槽位。</summary>
-    /// <param name="requestId">本次请求的关联 ID，独立于业务事务 ID。</param>
-    /// <param name="itemId">已注册为 Wearable 且拥有的 Mod 本地物品 ID。</param>
-    /// <param name="transactionId">重试同一业务时复用的事务 ID，语法同 WorkshopProfile.Credit 的 transactionId。默认空字符串，由宿主生成。</param>
-    /// <returns>请求命令。host_result 的 Data 是装备变更的事务回执。</returns>
-    public static WorkshopCommand Equip(string requestId, string itemId, string transactionId = "") =>
-        WorkshopHost.Request(requestId, "wardrobe.equip", new { item_id = itemId, request_id = transactionId });
-
-    /// <summary>卸下社区角色 outfit 槽位中的装备。</summary>
-    /// <param name="requestId">本次请求的关联 ID，独立于业务事务 ID。</param>
-    /// <param name="transactionId">重试同一业务时复用的事务 ID，语法同 WorkshopProfile.Credit 的 transactionId。默认空字符串，由宿主生成。</param>
-    /// <returns>请求命令。host_result 的 Data 是 outfit 槽位变更的事务回执。</returns>
-    public static WorkshopCommand Unequip(string requestId, string transactionId = "") =>
-        WorkshopHost.Request(requestId, "wardrobe.unequip", new { request_id = transactionId });
 }
 
 /// <summary>查询和结算当前 Mod 的社区工作活动。</summary>
