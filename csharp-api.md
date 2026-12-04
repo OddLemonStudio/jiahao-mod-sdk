@@ -7,7 +7,7 @@
 
 使用 1.4.0 中新增的具名方法时，应在 `Describe()` 声明 `ApiVersion = WorkshopHost.TypedApiVersion`。
 
-拟议 API 1.5.0 新增 `WorkshopCanvasWindows`、`WorkshopVisualEffects` 和 `WorkshopHostSettings`。使用时在 `Describe()` 声明 `ApiVersion = WorkshopHost.ApiVersion15`。参数、事件和回执见[扩展协议草案](host-extensions.md)。
+拟议 API 1.5.0 新增 `WorkshopCanvasWindows`、`WorkshopVisualEffects`、`WorkshopDesktopEffects` 和 `WorkshopHostSettings`。使用时在 `Describe()` 声明 `ApiVersion = WorkshopHost.ApiVersion15`。参数、事件和回执见[扩展协议草案](host-extensions.md)。
 
 ## 调用和回调
 
@@ -104,6 +104,26 @@ return [WorkshopInventory.Grant("reward", itemId: "postcard", quantity: 2)];
 | `WorkshopCommand UpdateParameters(string requestId, string id, IReadOnlyDictionary<string, object> parameters)` | 原子更新多个效果参数。 | 应用后的实例快照。 |
 | `WorkshopCommand SetEnabled(string requestId, string id, bool enabled)` | 请求切换效果，并以宿主回执为准更新界面状态。 | 实际启用状态和实例快照。 |
 | `WorkshopCommand Remove(string requestId, string id)` | 移除当前 Mod 的实例。 | 已移除的实例 ID。 |
+
+### `WorkshopDesktopEffects`
+
+播放 Mod 内嵌的透明 PNG 或序列帧，也可为原版领域绑定独立演出。须声明 `host` 和 `images`。具体动画格式、坐标、错误和生命周期见[桌面动画与领域演出协议](host-extensions.md#desktop-effects)。
+
+| 方法签名 | 用途 |
+| --- | --- |
+| `WorkshopCommand PlayAtCursor(string requestId, string id, WorkshopDesktopEffectClip clip)` | 宿主在执行每次播放请求时采样当前鼠标位置，在该点播放一次。 |
+| `WorkshopCommand PlayAtDesktopPoint(string requestId, string id, int x, int y, WorkshopDesktopEffectClip clip)` | 在指定虚拟桌面物理像素坐标播放一次。 |
+| `WorkshopCommand Stop(string requestId, string id)` | 停止当前 Mod 按 ID 启动的独立播放。 |
+| `WorkshopCommand BindDomain(string requestId, string domain, WorkshopDesktopEffectClip clip)` | 绑定 `FumoYuhaoziDomain` 或 `WulianghaozhuDomain` 的演出，从下一次官方领域触发生效。在支持新锚点行为的构建中，普通层使用该招原版的桌宠锚点，黑幕铺满领域范围。 |
+| `WorkshopCommand UnbindDomain(string requestId, string domain)` | 释放绑定并回收该 Mod 在此领域播放的动画。 |
+
+```csharp
+var clip = new WorkshopDesktopEffectClip(1000, new[]
+{
+    new WorkshopDesktopEffectLayer(new[] { new WorkshopDesktopEffectFrame("marker", 1000) })
+});
+return new[] { WorkshopDesktopEffects.PlayAtCursor("play_marker", "marker_1", clip) };
+```
 
 ### `WorkshopHostSettings`
 

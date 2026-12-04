@@ -13,7 +13,7 @@ import sys
 import unicodedata
 
 
-MAX_DLL_BYTES = 4 * 1024 * 1024
+MAX_DLL_BYTES = 8 * 1024 * 1024
 MAX_PREVIEW_BYTES = 1024 * 1024
 PREVIEW_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
 SDK_ID = re.compile(r"[a-z][a-z0-9_-]{0,63}\Z", re.ASCII)

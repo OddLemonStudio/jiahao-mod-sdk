@@ -6,7 +6,7 @@
 
 编写新 Mod 时，先查阅 [C# 方法签名和参数](csharp-api.md)。本文记录宿主回调、权限、配额和底层字段。
 
-[API 1.5.0 宿主扩展草案](host-extensions.md)约定独立画布窗口、画面特效实例和宿主配置组的操作及事件。
+[API 1.5.0 宿主扩展草案](host-extensions.md)约定独立画布窗口、画面特效实例、桌面动画与领域演出、宿主配置组的操作及事件。
 
 <a id="requests-and-results"></a>
 

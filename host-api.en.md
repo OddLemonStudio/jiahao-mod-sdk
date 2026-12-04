@@ -9,7 +9,7 @@ The host supplies the operations below through validated requests.
 
 See the [named C# methods and parameters](csharp-api.md) for method signatures. This guide describes the host payloads, results, and limits.
 
-[Draft API 1.5.0 host extensions](host-extensions.md) specify standalone canvas windows, visual effect instances, and grouped host settings.
+[Draft API 1.5.0 host extensions](host-extensions.md) specify standalone canvas windows, visual effect instances, desktop animations and domain presentations, and grouped host settings.
 
 ## Requests and results
 

@@ -4,13 +4,15 @@
 
 嘉豪的 C# Mod 开发包，由 OddLemonStudio 维护。
 
+**SDK 构建版本：`1.5.1`（预览）。** 宿主扩展协议仍为 `1.5.0`，与嘉豪游戏版本分别编号。见[本版变更与兼容状态](CHANGELOG.md#151)。
+
 这个预览版支持用 C# 创建玩法、页面、图片和音频，也能接入社区背包和商店、练习桌、任务、窗口与包依赖。开发者可以给支持扩展的官方窗口添加分页、启用自己的动画桌宠，并通过带版本的 JSON 接口修改开放的宿主方法。
 
 `WorkshopMenu` 可向桌宠右键菜单的八个分区添加菜单树。`WorkshopPetUi` 可注册桌宠快捷按钮、状态行和头顶名牌，并在停用 Mod 时恢复官方展示。
 
 `WorkshopSettingsUi` 支持在设置窗口添加持久化设置、设计页和区块，修改官方控件或替换整个页面。请求与事件详见[宿主 API 文档](host-api.md)。运行 Mod 需要包含对应接口的嘉豪版本，Steam 游戏版本按独立流程发布。
 
-配套的嘉豪测试构建可联调[独立画布窗口、画面特效实例和宿主配置组（API 1.5.0 草案）](host-extensions.md)。[夜场牌局](examples/managed-play-window/README.md)演示从 HOHO 打开独立画布。
+配套的嘉豪测试构建可联调[独立画布窗口、画面特效实例、桌面动画与领域演出、宿主配置组（API 1.5.0 草案）](host-extensions.md)。[夜场牌局](examples/managed-play-window/README.md)演示从 HOHO 打开独立画布。
 
 更新旧 Mod 时，如果使用了衣柜接口，请移除读取或修改穿戴状态的调用，以及对应的物品注册和商店条目，再重新构建。原有的人物注册接口继续可用。
 
@@ -73,7 +75,7 @@ Windows 下，启动兼容的游戏可执行文件，在 `--` 之后传入相同
 
 ## 打包到 Steam 创意工坊
 
-用 Python 3 将插件 DLL 和预览图打包到新目录。预览支持 PNG、JPEG、WebP 或 GIF，大小最多 1 MiB。DLL 加内嵌资源最多 4 MiB。
+用 Python 3 将插件 DLL 和预览图打包到新目录。预览支持 PNG、JPEG、WebP 或 GIF，大小最多 1 MiB。在支持扩容的游戏构建中，每个 MOD 最多声明 32 个内嵌资源，单个资源最多 4 MiB，含全部内嵌资源的 DLL 最多 8 MiB。
 
 ```sh
 python3 package_workshop.py \
@@ -91,3 +93,7 @@ open -n /absolute/path/to/Jiahao.app --args -- --trusted-workshop-mods \
 ```
 
 将占位值替换为创意工坊发布条目的数字 ID 和包内 `content/plugin.dll` 的 SHA-256。下载更新后，代码须匹配新批准的摘要才能运行。加载多个 Mod 时，为每个条目提供各自的 ID 与摘要。也可以用 `--no-trusted-code` 禁用代码加载。打包工具只生成本地文件，SDK 源码和 Steam 游戏版本分别发布。
+
+## 素材型完整角色包
+
+将同一套皮肤的人物、动作和对白分包合成一个 `character_pack`，或检查已有角色包，请使用独立的 [`package_character_pack.py`](package_character_pack.py)。见[作者用法与 SDK 预检说明](character-packs.md)。

@@ -10,7 +10,7 @@ public static class WorkshopHost
     /// <summary>使用 1.4 新增具名方法的 Mod 应在 Describe 中声明此最低版本。</summary>
     public const string TypedApiVersion = "1.4.0";
 
-    /// <summary>独立画布窗口、特效实例和宿主配置组接口要求的最低宿主 API 版本。</summary>
+    /// <summary>独立画布窗口、特效实例、桌面动画与领域演出、宿主配置组接口要求的最低宿主 API 版本。</summary>
     public const string ApiVersion15 = "1.5.0";
 
     public const string Capability = "host";

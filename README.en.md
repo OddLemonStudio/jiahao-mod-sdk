@@ -4,6 +4,8 @@
 
 The C# author kit for Jiahao, maintained by OddLemonStudio.
 
+**SDK build: `1.5.1` (preview).** The host extension API remains `1.5.0` and is versioned separately from the game. See the [changelog and compatibility notes (Chinese)](CHANGELOG.md#151).
+
 This local preview supports C# game modes, pages, images and audio, community
 inventory and shops, practice tables, tasks, windows and package dependencies.
 Authors can add pages inside supported game windows, activate their own animated
@@ -20,7 +22,7 @@ availability and a Steam game update are separate delivery steps.
 
 <a id="c-api"></a>
 
-[Draft host extensions (API 1.5.0)](host-extensions.md) cover standalone canvas windows, visual effect instances, and grouped host settings. The [play window example](examples/managed-play-window/README.md) requires a matching game build.
+[Draft host extensions (API 1.5.0)](host-extensions.md) cover standalone canvas windows, visual effect instances, desktop animations and domain presentations, and grouped host settings. The [play window example](examples/managed-play-window/README.md) requires a matching game build.
 
 When updating a mod that used the wardrobe API, remove calls that read or change equipment, remove the corresponding item and shop registrations, and rebuild. Existing character registrations continue to work.
 
@@ -95,7 +97,7 @@ a standalone DLL with the shared SDK supplied by the game.
 
 Use Python 3 to package your standalone DLL and preview image into a new output
 directory. A preview can be PNG, JPEG, WebP or GIF and contain up to 1 MiB. The
-DLL can contain up to 4 MiB, including its embedded resources.
+DLL can contain up to 8 MiB, including its embedded resources, in game builds with the expanded limits. Each Mod may declare up to 32 embedded assets, each up to 4 MiB.
 
 ```sh
 python3 package_workshop.py \
@@ -121,3 +123,7 @@ approved hash before its code can run. Repeat each item and hash pair for
 additional Mods. Use `--no-trusted-code` to recover with code loading disabled.
 The packager creates local files. Source publication and the Steam game build
 that consumes them each have their own rollout status.
+
+## Asset-only character packs
+
+Use [`package_character_pack.py`](package_character_pack.py) to merge a skin’s character, action, and dialogue parts into one `character_pack`, or to check an existing pack offline. See the [authoring and preflight guide (Chinese)](character-packs.md).

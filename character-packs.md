@@ -1,0 +1,55 @@
+# 完整角色包：离线合包与预检
+
+使用 Python 3.10 或更新版本，无需额外依赖。`package_character_pack.py` 处理素材型 `character_pack`，不生成 DLL、不启动游戏、不上传创意工坊。C# 插件仍用 `package_workshop.py`。
+
+## 合包
+
+准备同一套皮肤的一个 `character_pack`，以及所属的 `action_pack`、`dialogue_pack`。每个输入目录都应直接包含 `manifest.json`、预览图和 `content/mod_pack.json`。输出的父目录须已存在，`--output` 必须是尚不存在的新目录，且不能放在输入或 Steam 创意工坊内容目录内。候选可以用新的 `--id`，无需更改素材记录中的角色 ID。
+
+Windows PowerShell 示例（从 SDK 目录运行，替换路径）：
+
+```powershell
+python package_character_pack.py merge `
+  --base 'C:/my-work/parts/character' `
+  --part 'C:/my-work/parts/actions' `
+  --part 'C:/my-work/parts/dialogues' `
+  --id my-skin-complete --title '我的皮肤（完整角色包）' `
+  --output 'C:/my-work/candidates/my-skin-complete'
+```
+
+`--part` 可以重复。也可以改用 `--source-root` 和 `--series-title`，根据 `manifest.json` 的标题自动挑出一个编号齐全的系列。例如标题 `W 流畅版 · 原皮 01/22 · 人物与待机` 的系列名为 `W 流畅版 · 原皮`；不凭 Steam 数字目录名匹配。支持可选的 `--description` 来替换合包简介：
+
+```powershell
+python package_character_pack.py merge `
+  --source-root 'C:/Program Files (x86)/Steam/steamapps/workshop/content/5001630' `
+  --series-title 'W 流畅版 · 原皮' `
+  --id w-smooth-base-complete --title 'W 流畅版 · 原皮（完整角色包）' `
+  --output 'C:/my-work/candidates/w-smooth-base-complete'
+```
+
+输出保留主包预览和清单列出的原始素材，重新生成 `manifest.json` 与 `content/mod_pack.json`。合包先按原分包 ID 验证角色、动作和对话引用，再把已解析的 `character_pack_id` 和 `action_pack_id` 改为空字符串，表示当前包。完整包的本地角色引用也可省略 `character_pack_id`，不要填本包 ID。工具保留记录 ID、素材路径、帧序、时长和语音映射。冲突会报告两份来源，即使两个同名文件的字节相同也不会擅自覆盖。缺文件、找不到引用或摘要不匹配时，不会交付半成品，也不会修改输入。
+
+本工具覆盖已安装分包所使用的 `schema_version: 1` 人物、动作和对白字段（包括帧序列形式的领域立绘、动作内嵌对白和语言语音映射）。不处理物品包、托管 Mod 或未知的扩展字段；遇到未知字段会报出位置，避免遗漏引用。未加包前缀的记录引用和相对素材路径均从原分包解析。
+
+## 预检与上游戏验证
+
+```powershell
+python package_character_pack.py preflight 'C:/my-work/candidates/my-skin-complete'
+```
+
+`merge` 交付前也会运行同样的检查。成功时返回 `result: sdk-preflight-passed`，失败时退出码非零，并列出来源文件、字段或超出的预算。以下扩容规则**仅适用于 `content_type: character_pack`，继续使用 `schema_version: 1`**；不适用于单独发布的动作包、对白包或 C# 插件。
+
+| 项目 | 上限（含边界） | 计数口径 |
+| --- | ---: | --- |
+| 未压缩包目录（`directory_bytes`） | 1,073,741,824 字节（1 GiB） | 递归相加每个实体文件的实际字节长度，包括根清单、单列预览、角色定义和全部素材。不是压缩包大小、文件系统分配块或 Steam 报告值。 |
+| `manifest.json`（`manifest_bytes`） | 8,388,608 字节 | 根清单实际字节数 |
+| `files[]`（`manifest_files`） | 32,768 项 | 含 `content/mod_pack.json`，不含根清单和单列预览；整个目录最多 32,770 个实体文件（`directory_files`）。 |
+| `content/mod_pack.json`（`definition_bytes`） | 2,097,152 字节 | 角色定义实际字节数 |
+| 普通素材单文件 | 8,388,608 字节 | 角色定义和预览分别按各自单独限额 |
+| 单列预览图 | 1,048,576 字节 | 计入目录预算，不计入 `files[]` |
+
+- `files[]` 允许 JSON、PNG、JPG/JPEG、WebP、MP3、OGG、WAV。预览图允许 PNG、JPG/JPEG、WebP、GIF；角色基础图允许 PNG、JPG/JPEG、WebP；待机和动作序列帧只允许 PNG；语音允许 MP3、OGG、WAV。SDK 按路径后缀检查，不解码播放媒体。
+- 角色、动作、对白的记录数上限仍由原 schema 和目标宿主决定，未随目录扩容提高；SDK 预检不代替宿主的记录数检查。待机及每段动作序列最多 48 帧。工具核对引用、帧时长和所有清单文件的实际大小及 SHA-256，拒绝不安全路径、未声明文件、重复路径和符号链接。
+- `--max-files`、`--max-directory-files`、`--max-manifest-bytes`、`--max-definition-bytes` 可以施加更严格的自定义预算，不能放宽上表的限制。
+
+**宿主实测范围：** 两个 W 流畅版候选（原皮、恍惚）已在 Windows 嘉豪 `0.1.29` **源码工作版**（基线 `bc5325015` 加角色包扩容改动）验证；包内角色引用的空值写法不需要更改。这不代表已发行的 `0.1.29` 或任何 Steam 测试分支已支持。每次运行的 `sdk-preflight-passed` 只代表本地预检，实际导入、播放与兼容性应记录目标游戏构建和实测结果。

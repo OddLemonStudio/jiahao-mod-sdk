@@ -10,7 +10,7 @@ dotnet build examples/managed-blackjack/Soft17Mod.csproj -c Release
 
 插件产物为 `examples/managed-blackjack/bin/Release/net8.0/Jiahao.Example.Soft17Mod.dll`，作者 SDK 为 `sdk/bin/Release/net8.0/Jiahao.ModSdk.dll`。作者可以把 SDK 复制到独立项目，并把示例的 `ProjectReference` 改为普通程序集 `Reference`，通过 `HintPath` 指向该 SDK。宿主在运行时提供共享 SDK，分发插件时仅包含插件自己的 DLL。
 
-插件 DLL 必须包含一个公开、具体的 `IBlackjackRulesMod` 实现，并提供公开无参构造函数。`GetBlackjackRules()` 返回 `BlackjackRules` 快照，游戏在每局开始时固定该规则。P0 加载器接受一个最大 4 MiB 的独立 DLL，只加载宿主可解析的依赖。
+插件 DLL 必须包含一个公开、具体的 `IBlackjackRulesMod` 实现，并提供公开无参构造函数。`GetBlackjackRules()` 返回 `BlackjackRules` 快照，游戏在每局开始时固定该规则。支持扩容的游戏构建接受一个最大 8 MiB 的独立 DLL，只加载宿主可解析的依赖。
 
 只启用你明确信任的本地 DLL，并提供绝对路径与该文件的精确 SHA-256。重新编译后需要批准新的摘要。加载器对同一个字节缓冲区计算摘要并加载。摘要为空或不匹配时加载失败。摘要用于确认文件字节身份，代码可信程度仍需自行判断。
 
