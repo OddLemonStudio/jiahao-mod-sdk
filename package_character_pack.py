@@ -39,7 +39,7 @@ RECORD_FIELDS = {
     "characters": set("character_id name price_dollars base idle_frames idle_duration_ms "
                       "idle_frame_durations_ms".split()),
     "actions": set("action_id character_id character_pack_id dialogue_id dialogue duration_ms "
-                   "frame_durations_ms frames trigger_stage".split()),
+                   "frame_rate frame_durations_ms frames trigger_stage".split()),
     "dialogues": set("line_id character_id character_pack_id action_id action_pack_id category text "
                      "translations trigger_stage voice_file voice_files".split()),
 }
@@ -368,10 +368,10 @@ def voices(package, row, single, multiple, where):
 
 def collect(packages, local_only=False):
     """Validate references against their original namespace before collapsing it."""
-    by_source = set()
-    origins = {}
-    entries = []
+    entries = {}
     combined = {key: [] for key in ID_FIELDS}
+    line_for_action = {}
+    action_for_line = {}
     media = Counter(idle_frames=0, action_frames=0)
     voice_paths = set()
     for package in packages:
@@ -382,14 +382,13 @@ def collect(packages, local_only=False):
                 row_id = text(row, id_field, where, True)
                 where += f" ({row_id})"
                 key = group, row_id
-                require(key not in origins, where, f"duplicate {id_field} {row_id!r}; first defined at {origins.get(key)}")
-                origins[key] = where
-                by_source.add((package.id, group, row_id))
-                entries.append((package, group, row.copy(), where))
+                if key in entries:
+                    raise PackError(f"{where}: duplicate {id_field} {row_id!r}; first defined at {entries[key][2]}")
+                entries[key] = package, row, where
 
     def bind(package, row, field, pack_field, group, where, required=False):
         target = text(row, field, where, required)
-        qualifier = text(row, pack_field, where) if pack_field else ""
+        qualifier = text(row, pack_field, where)
         if not target:
             require(not qualifier, f"{where}.{pack_field}", f"specified without {field}")
             return
@@ -398,12 +397,40 @@ def collect(packages, local_only=False):
                 f"external reference {owner}:{target} in complete pack")
         require(not (local_only and pack_field == "character_pack_id" and qualifier),
                 f"{where}.{pack_field}", "local character reference must leave character_pack_id empty or omit it")
-        require((owner, group, target) in by_source, f"{where}.{field}",
+        entry = entries.get((group, target))
+        require(entry is not None and entry[0].id == owner, f"{where}.{field}",
                 f"cannot resolve {owner}:{target} in {group}")
-        if pack_field and qualifier and not local_only:
+        if qualifier and not local_only:
             row[pack_field] = ""
 
-    for package, group, row, where in entries:
+    def link_dialogue(action_id, dialogue_id, where):
+        previous_line = line_for_action.get(action_id, dialogue_id)
+        require(previous_line == dialogue_id, where,
+                f"action {action_id!r} has conflicting dialogue_id values {previous_line!r} and {dialogue_id!r}")
+        previous_action = action_for_line.get(dialogue_id, action_id)
+        require(previous_action == action_id, where,
+                f"dialogue {dialogue_id!r} cannot be used by both actions {previous_action!r} and {action_id!r}")
+        line_for_action[action_id] = dialogue_id
+        action_for_line[dialogue_id] = action_id
+
+    def validate_action_dialogue(package, row, where):
+        dialogue_id = text(row, "dialogue_id", where)
+        if not dialogue_id:
+            return
+        where += ".dialogue_id"
+        entry = entries.get(("dialogues", dialogue_id))
+        require(entry is not None, where, f"cannot resolve dialogue {dialogue_id!r} in the supplied packs")
+        dialogue_pack, dialogue, _ = entry
+        require(dialogue_pack.id == package.id or package.manifest["content_type"] == "action_pack",
+                where, f"dialogue {dialogue_id!r} must be in the same character pack")
+        require(dialogue.get("character_id") == row["character_id"],
+                where, f"dialogue {dialogue_id!r} belongs to a different character")
+        require(dialogue.get("action_id", "") in ("", row["action_id"]),
+                where, f"dialogue {dialogue_id!r} is linked to a different action")
+        link_dialogue(row["action_id"], dialogue_id, where)
+
+    for (group, row_id), (package, source, where) in entries.items():
+        row = source.copy()
         if group == "characters":
             asset(package, row.get("base"), f"{where}.base", IMAGE_EXTENSIONS)
             media["idle_frames"] += frame_sequence(package, row, "idle_frames", "idle_frame_durations_ms",
@@ -411,7 +438,11 @@ def collect(packages, local_only=False):
         else:
             bind(package, row, "character_id", "character_pack_id", "characters", where, required=True)
             if group == "actions":
-                bind(package, row, "dialogue_id", None, "dialogues", where)
+                validate_action_dialogue(package, row, where)
+                frame_rate = row.get("frame_rate")
+                if frame_rate is not None:
+                    require(type(frame_rate) in (int, float) and 1 <= frame_rate <= 120
+                            and frame_rate == int(frame_rate), f"{where}.frame_rate", "expected an integer from 1 to 120")
                 media["action_frames"] += frame_sequence(package, row, "frames", "frame_durations_ms",
                                                         "duration_ms", where)
                 if "dialogue" in row:
@@ -419,6 +450,8 @@ def collect(packages, local_only=False):
                     voice_paths.update(voices(package, row["dialogue"], "voice", None, f"{where}.dialogue"))
             else:
                 bind(package, row, "action_id", "action_pack_id", "actions", where)
+                if row.get("action_id"):
+                    link_dialogue(row["action_id"], row_id, f"{where}.action_id")
                 voice_paths.update(voices(package, row, "voice_file", "voice_files", where))
         combined[group].append(row)
     require(bool(combined["characters"]), packages[0].root, "complete pack has no characters")

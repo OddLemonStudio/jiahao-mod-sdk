@@ -99,6 +99,81 @@ class CharacterPackTests(unittest.TestCase):
         self.assertEqual(result["contents"]["voice_files"], 3)
         self.assertEqual(pack.preflight(self.output), {k: v for k, v in result.items() if k != "sources"})
 
+    def test_merge_preserves_optional_action_frame_rate(self):
+        for rate in (20, None):
+            with self.subTest(rate=rate):
+                self.action_row.update(frame_rate=rate, duration_ms=100, frame_durations_ms=[50, 50])
+                self.write_action()
+                self.output = self.root / f"candidate-{rate}"
+                self.merge()
+                action = json.loads((self.output / pack.DEFINITION).read_bytes())["actions"][0]
+                self.assertEqual(action["frame_rate"], rate)
+                self.assertEqual(action["duration_ms"], 100)
+                self.assertEqual(action["frame_durations_ms"], [50, 50])
+                self.assertEqual(pack.preflight(self.output)["result"], "sdk-preflight-passed")
+
+    def test_merge_rejects_invalid_action_frame_rate(self):
+        for rate in (0, 121, 20.5, "20", True):
+            with self.subTest(rate=rate):
+                self.action_row["frame_rate"] = rate
+                self.write_action()
+                with self.assertRaisesRegex(pack.PackError, r"actions\[0\].*\.frame_rate"):
+                    self.merge()
+                self.assertFalse(self.output.exists())
+
+    def test_merge_preserves_explicit_dialogue_link_between_parts(self):
+        self.action_row["dialogue_id"] = "hello"
+        self.write_action()
+
+        self.merge()
+
+        combined = json.loads((self.output / pack.DEFINITION).read_bytes())
+        self.assertEqual(combined["actions"][0]["dialogue_id"], "hello")
+        self.assertEqual(combined["actions"][0]["character_pack_id"], "")
+        self.assertEqual(combined["dialogues"][0]["line_id"], "hello")
+        self.assertEqual(combined["dialogues"][0]["character_pack_id"], "")
+        self.assertEqual(combined["dialogues"][0]["action_pack_id"], "")
+        self.assertEqual(pack.preflight(self.output)["result"], "sdk-preflight-passed")
+
+    def test_merge_rejects_dialogue_links_to_a_different_character_or_action(self):
+        other_character = {**self.character, "character_id": "other-pet", "name": "Other pet"}
+        write_part(self.base, "base", "character_pack", "Characters",
+                   {"characters": [self.character, other_character]}, self.base_assets)
+        self.action_row["dialogue_id"] = "hello"
+        other_action = {**self.action_row, "action_id": "jump", "dialogue_id": ""}
+        write_part(self.action, "action-part", "action_pack", "Actions",
+                   {"actions": [self.action_row, other_action]}, self.action_assets)
+        for character_id, action_id in (("other-pet", "wave"), ("pet", "jump")):
+            with self.subTest(character_id=character_id, action_id=action_id):
+                self.dialogue_row.update(character_id=character_id, action_id=action_id)
+                self.write_dialogue()
+                with self.assertRaisesRegex(pack.PackError, r"actions\[0\].*\.dialogue_id.*hello"):
+                    self.merge()
+                self.assertFalse(self.output.exists())
+
+    def test_merge_rejects_two_actions_linking_the_same_dialogue(self):
+        self.action_row["dialogue_id"] = "hello"
+        other_action = {**self.action_row, "action_id": "jump"}
+        write_part(self.action, "action-part", "action_pack", "Actions",
+                   {"actions": [self.action_row, other_action]}, self.action_assets)
+        self.dialogue_row.update(action_id="", action_pack_id="")
+        self.write_dialogue()
+
+        with self.assertRaisesRegex(pack.PackError, r"dialogue_id.*hello"):
+            self.merge()
+        self.assertFalse(self.output.exists())
+
+    def test_merge_rejects_conflicting_bindings_for_an_action(self):
+        self.action_row["dialogue_id"] = "alternate"
+        self.write_action()
+        alternate = {**self.dialogue_row, "line_id": "alternate", "action_id": "", "action_pack_id": ""}
+        write_part(self.voice, "voice-part", "dialogue_pack", "Dialogues",
+                   {"dialogues": [self.dialogue_row, alternate]}, self.voice_assets)
+
+        with self.assertRaisesRegex(pack.PackError, r"dialogue_id.*alternate"):
+            self.merge()
+        self.assertFalse(self.output.exists())
+
     def test_missing_series_part_and_duplicate_part_number(self):
         self.write_dialogue("Other series 03/03 · Voice")
         with self.assertRaisesRegex(pack.PackError, "incomplete.*1–3"):
