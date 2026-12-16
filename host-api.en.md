@@ -9,6 +9,8 @@ The host supplies the operations below through validated requests.
 
 See the [named C# methods and parameters](csharp-api.md) for method signatures. This guide describes the host payloads, results, and limits.
 
+**SDK 1.6.0 preview** adds [DLC requirements and ownership events](#workshop-dlc). These features require a compatible game build. Mods that only use older APIs can keep their existing minimum API version.
+
 [Draft API 1.5.0 host extensions](host-extensions.md) specify standalone canvas windows, visual effect instances, desktop animations and domain presentations, and grouped host settings.
 
 ## Requests and results
@@ -27,7 +29,7 @@ public sealed class CommunityExample : IWorkshopMod
 {
     public WorkshopModDefinition Describe() => new(
         "community_example", "Community example", "An author-owned inventory", true,
-        new[] { WorkshopEvents.ModeStart, WorkshopEvents.HostResult },
+        new[] { WorkshopEvents.ModeStart, WorkshopEvents.ModeSelect, WorkshopEvents.HostResult },
         new[] { WorkshopCapabilities.Host })
     {
         ApiVersion = WorkshopHost.TypedApiVersion
@@ -79,6 +81,7 @@ error, including unavailable resources, invalid IDs or a failed transaction.
 | `mod.inspect` | `id` optional, defaults to this Mod's ID | Public package metadata, `enabled`, `availability` and dependency failure `reason` when blocked |
 | `mod.preview` | `id`, `version="1.0.0"`, `api_version="1.0.0"`, `dependencies=[]` using the fields described below | Candidate `status` (`status` and `error` fields), `ordered_ids` and `diagnostics` for the proposed selection. Uses the active selection and does not load code or change activation |
 | `host.environment` | Empty | `api_version`, `locale`, `interface_scale`, `platform` |
+| [`dlc.query`](#workshop-dlc) | `app_id` (integer, official DLC only) | `app_id` and `state` (`owned`, `missing` or `unknown`) |
 | `metrics.snapshot` | Empty | `requests`, `failures`, `last_duration_us` for this Mod, measured before this request |
 | `settings.register` | `id`, `label`, `type`, `default` | Setting snapshot with `id`, `label`, `type`, `default`, `value` |
 | `settings.list` | `offset=0` | `settings` (up to 8, sorted by ID), `total`, `next_offset` (`-1` at the end) |
@@ -628,6 +631,61 @@ two Blackjack methods are scoped to local tables opened via `games.start`.
 | --- | --- | --- |
 | `patches.catalog` | Empty | `methods`, `stages` |
 | `patches.status` | Empty | `failures` belonging to this Mod, with `id`, `method`, `stage`, `error` |
+
+<a id="workshop-dlc"></a>
+
+## DLC requirements and optional features
+
+The example below requires the Supporter DLC for the whole Mod and adds an optional feature for Zihan owners. Run the command from the SDK repository root with the compiled DLL and a cover image.
+
+```sh
+python3 package_workshop.py --dll DlcExample.dll --preview cover.png \
+  --id dlc_example --title "DLC example" --output dlc_example_package \
+  --required-dlc 5066260 --optional-dlc 5251570
+```
+
+| CLI flag | Integer array in `manifest.json` | Effect |
+| --- | --- | --- |
+| `--required-dlc` | `required_dlc_app_ids` | The host verifies every required license before loading the DLL. Losing a required license or the ability to verify it stops the Mod. |
+| `--optional-dlc` | `optional_dlc_app_ids` | The Mod can load without this license. Keep the base experience available and gate the extra feature in your code. |
+
+Repeat a flag for multiple IDs. Each ID can appear only once across both arrays. The packager omits empty arrays. The only supported IDs are `WorkshopDlc.Supporter` (5066260) and `WorkshopDlc.Zihan` (5251570). Publishing through a compatible game syncs only required IDs to Steam's DLC dependencies. Older game builds can reject manifests containing either field. Check the target build before making the item public.
+
+Declare `WorkshopHost.ApiVersion16`, the `WorkshopCapabilities.Host` capability and `WorkshopEvents.HostResult` to query ownership. Use `WorkshopDlc.Query` at each game mode start or on `WorkshopEvents.ModLoaded` for a non-game-mode plugin. The result contains an integer `app_id` and a string `state`. An unsupported ID returns `invalid_arguments`. Subscribe to `WorkshopEvents.DlcChanged` (`dlc_changed`) for updates while running. Both `app_id` and `state` in the event fields are strings.
+
+Enable the optional feature only for `owned`. A confirmed absence returns `missing`. If verification is unavailable, the host returns `unknown`. Never restore ownership from saved data. Unlocking the character in game is a separate requirement.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using Jiahao.ModSdk;
+
+public sealed class DlcExample : IWorkshopMod
+{
+    public WorkshopModDefinition Describe() => new(
+        "dlc_example", "DLC example", "Optional Zihan content", true,
+        new[] { WorkshopEvents.ModeStart, WorkshopEvents.ModeSelect,
+                WorkshopEvents.HostResult, WorkshopEvents.DlcChanged },
+        new[] { WorkshopCapabilities.Host }) { ApiVersion = WorkshopHost.ApiVersion16 };
+
+    public IReadOnlyList<WorkshopCommand> OnEvent(WorkshopEvent ev)
+    {
+        if (ev.Name == WorkshopEvents.ModeStart)
+            return new[] { WorkshopMode.SetText("Base mode"), WorkshopDlc.Query("zihan", WorkshopDlc.Zihan) };
+
+        if (WorkshopHost.TryReadResult(ev, out var result) && result.RequestId == "zihan")
+            return ShowMode(result.Ok && result.Data.GetProperty("state").GetString() == "owned");
+
+        if (ev.Name == WorkshopEvents.DlcChanged && ev.Fields["app_id"] == "5251570")
+            return ShowMode(ev.Fields["state"] == "owned");
+
+        return Array.Empty<WorkshopCommand>();
+    }
+
+    private static WorkshopCommand[] ShowMode(bool owned) =>
+        new[] { WorkshopMode.SetText(owned ? "Zihan bonus enabled" : "Base mode") };
+}
+```
 
 ## Workshop packages
 

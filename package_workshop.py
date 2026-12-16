@@ -16,6 +16,7 @@ import unicodedata
 MAX_DLL_BYTES = 8 * 1024 * 1024
 MAX_PREVIEW_BYTES = 1024 * 1024
 PREVIEW_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
+OFFICIAL_DLC_APP_IDS = {5251570, 5066260}
 SDK_ID = re.compile(r"[a-z][a-z0-9_-]{0,63}\Z", re.ASCII)
 
 
@@ -69,7 +70,8 @@ def _display_text(value, maximum, label, required, multiline=False):
     return value
 
 
-def package_workshop(dll, preview, mod_id, title, output, description=""):
+def package_workshop(dll, preview, mod_id, title, output, description="", *,
+                     required_dlc_app_ids=(), optional_dlc_app_ids=()):
     """创建新包，并保留已校验的 DLL 和预览图原始字节。"""
     if not isinstance(mod_id, str) or SDK_ID.fullmatch(mod_id) is None:
         raise PackageError("id must match a lowercase SDK identifier")
@@ -109,6 +111,19 @@ def package_workshop(dll, preview, mod_id, title, output, description=""):
     }
     if description:
         manifest["description"] = description
+    seen = set()
+    for key, ids in (("required_dlc_app_ids", required_dlc_app_ids),
+                     ("optional_dlc_app_ids", optional_dlc_app_ids)):
+        if not isinstance(ids, (list, tuple)):
+            raise PackageError(f"{key} must be a list of official DLC App IDs")
+        for app_id in ids:
+            if type(app_id) is not int or app_id not in OFFICIAL_DLC_APP_IDS:
+                raise PackageError(f"{key} must contain only official DLC App IDs")
+            if app_id in seen:
+                raise PackageError("a DLC App ID may be declared only once across both lists")
+            seen.add(app_id)
+        if ids:
+            manifest[key] = list(ids)
     manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     created = []
     directories = []
@@ -145,11 +160,16 @@ def main(argv=None):
     parser.add_argument("--id", required=True, dest="mod_id", help="小写 SDK Mod ID")
     parser.add_argument("--title", required=True, help="创意工坊标题，1 至 80 字符")
     parser.add_argument("--description", default="", help="可选简介，最多 500 字符")
+    parser.add_argument("--required-dlc", type=int, action="append", default=[], choices=sorted(OFFICIAL_DLC_APP_IDS),
+                        help="加载 Mod 所必需的官方 DLC，可重复传入不同的 App ID")
+    parser.add_argument("--optional-dlc", type=int, action="append", default=[], choices=sorted(OFFICIAL_DLC_APP_IDS),
+                        help="仅用于扩展内容的官方 DLC，可重复传入不同的 App ID")
     parser.add_argument("--output", required=True, help="已有父目录下用于存放包的新目录")
     arguments = parser.parse_args(argv)
     try:
         package_workshop(arguments.dll, arguments.preview, arguments.mod_id,
-                         arguments.title, arguments.output, arguments.description)
+                         arguments.title, arguments.output, arguments.description,
+                         required_dlc_app_ids=arguments.required_dlc, optional_dlc_app_ids=arguments.optional_dlc)
     except PackageError as error:
         print(f"Package error: {error}", file=sys.stderr)
         return 1

@@ -6,6 +6,8 @@
 
 编写新 Mod 时，先查阅 [C# 方法签名和参数](csharp-api.md)。本文记录宿主回调、权限、配额和底层字段。
 
+**SDK 1.6.0 预览版**增加了 [DLC 依赖和授权变更通知](#workshop-dlc)。新功能需要支持它们的游戏版本。只使用旧接口的 Mod 可以保留原来的最低 API 版本。
+
 [API 1.5.0 宿主扩展草案](host-extensions.md)约定独立画布窗口、画面特效实例、桌面动画与领域演出、宿主配置组的操作及事件。
 
 <a id="requests-and-results"></a>
@@ -24,7 +26,7 @@ public sealed class CommunityExample : IWorkshopMod
 {
     public WorkshopModDefinition Describe() => new(
         "community_example", "社区示例", "由 Mod 管理的背包", true,
-        new[] { WorkshopEvents.ModeStart, WorkshopEvents.HostResult },
+        new[] { WorkshopEvents.ModeStart, WorkshopEvents.ModeSelect, WorkshopEvents.HostResult },
         new[] { WorkshopCapabilities.Host })
     {
         ApiVersion = WorkshopHost.TypedApiVersion
@@ -66,6 +68,7 @@ public sealed class CommunityExample : IWorkshopMod
 | `mod.inspect` | 可选 `id`，默认当前 Mod 的 ID | 公开包元数据、`enabled`、`availability`，依赖阻塞时提供失败 `reason` |
 | `mod.preview` | `id`、`version="1.0.0"`、`api_version="1.0.0"`、`dependencies=[]`，依赖字段见下文 | 候选 `status`（包含 `status` 和 `error` 字段）、`ordered_ids` 和 `diagnostics`。基于当前选择预检，不加载代码或更改启用状态 |
 | `host.environment` | 空 | `api_version`、`locale`、`interface_scale`、`platform` |
+| [`dlc.query`](#workshop-dlc) | `app_id`（整数，仅限官方 DLC） | `app_id` 和 `state`（`owned`、`missing` 或 `unknown`） |
 | `metrics.snapshot` | 空 | 当前 Mod 的 `requests`、`failures`、`last_duration_us`，统计截至本次请求执行前 |
 | `settings.register` | `id`、`label`、`type`、`default` | 设置快照，包含 `id`、`label`、`type`、`default`、`value` |
 | `settings.list` | `offset=0` | `settings`（按 ID 排序，最多八项）、`total`、`next_offset`（末页为 `-1`） |
@@ -415,6 +418,61 @@ SDK 1.3 的 `WorkshopPetUi` 使用同一套注册入口扩展桌宠旁的快捷�
 | --- | --- | --- |
 | `patches.catalog` | 无 | `methods`, `stages` |
 | `patches.status` | 无 | 当前 Mod 的 `failures`，包含 `id`、`method`、`stage` 和 `error` |
+
+<a id="workshop-dlc"></a>
+
+## DLC 依赖与可选内容
+
+下例中，玩家需拥有支持者 DLC 才能运行 Mod。拥有子涵 DLC 的玩家还能使用扩展内容。准备好编译后的 DLL 和封面图，在 SDK 仓库根目录运行以下命令。
+
+```sh
+python3 package_workshop.py --dll DlcExample.dll --preview cover.png \
+  --id dlc_example --title "DLC 示例" --output dlc_example_package \
+  --required-dlc 5066260 --optional-dlc 5251570
+```
+
+| 打包参数 | `manifest.json` 中的整数数组 | 效果 |
+| --- | --- | --- |
+| `--required-dlc` | `required_dlc_app_ids` | 宿主在加载 DLL 前验证全部必需授权。运行中失去必需授权或暂时无法验证时，宿主会停用 Mod。 |
+| `--optional-dlc` | `optional_dlc_app_ids` | 缺少可选授权仍可加载。作者应保留基础玩法，在代码中单独控制扩展功能。 |
+
+可重复传入同一参数来声明多个 ID。每个 ID 在两组中合计只能出现一次。打包器省略空数组。仅支持官方的 `WorkshopDlc.Supporter`（5066260）和 `WorkshopDlc.Zihan`（5251570）。通过兼容的游戏版本发布时，只有必需项会同步到 Steam 原生 DLC 依赖。旧版游戏可能拒绝含任一新字段的清单，公开作品前请确认目标版本兼容。
+
+查询授权需在 `Describe()` 中声明 `WorkshopHost.ApiVersion16`、`WorkshopCapabilities.Host` 和 `WorkshopEvents.HostResult`。每次玩法启动时调用 `WorkshopDlc.Query`，非玩法插件则在 `WorkshopEvents.ModLoaded` 时查询。查询结果含整数 `app_id` 和字符串 `state`。不支持的 ID 返回 `invalid_arguments`。订阅 `WorkshopEvents.DlcChanged`（`dlc_changed`）后可在运行中收到变更通知，事件中的 `app_id` 和 `state` 均为字符串。
+
+只有 `owned` 才开启可选内容。`missing` 表示确认未拥有，`unknown` 表示暂时无法验证。不要从存档恢复授权。游戏内角色解锁条件仍需单独判断。
+
+```csharp
+using System;
+using System.Collections.Generic;
+using Jiahao.ModSdk;
+
+public sealed class DlcExample : IWorkshopMod
+{
+    public WorkshopModDefinition Describe() => new(
+        "dlc_example", "DLC 示例", "可选子涵扩展", true,
+        new[] { WorkshopEvents.ModeStart, WorkshopEvents.ModeSelect,
+                WorkshopEvents.HostResult, WorkshopEvents.DlcChanged },
+        new[] { WorkshopCapabilities.Host }) { ApiVersion = WorkshopHost.ApiVersion16 };
+
+    public IReadOnlyList<WorkshopCommand> OnEvent(WorkshopEvent ev)
+    {
+        if (ev.Name == WorkshopEvents.ModeStart)
+            return new[] { WorkshopMode.SetText("基础玩法"), WorkshopDlc.Query("zihan", WorkshopDlc.Zihan) };
+
+        if (WorkshopHost.TryReadResult(ev, out var result) && result.RequestId == "zihan")
+            return ShowMode(result.Ok && result.Data.GetProperty("state").GetString() == "owned");
+
+        if (ev.Name == WorkshopEvents.DlcChanged && ev.Fields["app_id"] == "5251570")
+            return ShowMode(ev.Fields["state"] == "owned");
+
+        return Array.Empty<WorkshopCommand>();
+    }
+
+    private static WorkshopCommand[] ShowMode(bool owned) =>
+        new[] { WorkshopMode.SetText(owned ? "子涵扩展已启用" : "基础玩法") };
+}
+```
 
 <a id="workshop-packages"></a>
 

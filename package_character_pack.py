@@ -32,8 +32,10 @@ MANIFEST = "manifest.json"
 DEFINITION = "content/mod_pack.json"
 PART_TYPES = {"character_pack", "action_pack", "dialogue_pack"}
 ID_FIELDS = {"characters": "character_id", "actions": "action_id", "dialogues": "line_id"}
+OFFICIAL_DLC_APP_IDS = {5251570, 5066260}
+DLC_FIELDS = ("required_dlc_app_ids", "optional_dlc_app_ids")
 MANIFEST_FIELDS = set("schema_version content_id content_type title description status preview "
-                      "preview_size_bytes preview_sha256 files".split())
+                      "preview_size_bytes preview_sha256 files".split()) | set(DLC_FIELDS)
 DEFINITION_FIELDS = {*ID_FIELDS, "schema_version", "pack_id", "title", "description", "items"}
 RECORD_FIELDS = {
     "characters": set("character_id name price_dollars base idle_frames idle_duration_ms "
@@ -236,6 +238,18 @@ def check_file_budget(record, maximum):
             f"file bytes: {record.size_bytes} exceeds {maximum}")
 
 
+def validate_dlc(manifest, where):
+    seen = set()
+    for key in DLC_FIELDS:
+        ids = manifest.get(key, [])
+        require(isinstance(ids, (list, tuple)), f"{where}.{key}", "expected a list of DLC App IDs")
+        for app_id in ids:
+            require(type(app_id) is int and app_id in OFFICIAL_DLC_APP_IDS,
+                    f"{where}.{key}", "expected an official DLC App ID")
+            require(app_id not in seen, f"{where}.{key}", f"duplicate DLC App ID {app_id}")
+            seen.add(app_id)
+
+
 def load_package(root, limits=None):
     sizes = inventory(root)
     mf = root / MANIFEST
@@ -245,6 +259,7 @@ def load_package(root, limits=None):
                      directory_files=len(sizes))
     manifest = parse_json(mf.read_bytes(), mf)
     fields(manifest, MANIFEST_FIELDS, mf)
+    validate_dlc(manifest, mf)
     version_one(manifest, mf)
     pack_id = text(manifest, "content_id", mf, True)
     pack_type = text(manifest, "content_type", mf, True)
@@ -467,6 +482,7 @@ def preflight(root, limits=Limits()):
         if path != DEFINITION:  # Already verified while reading JSON.
             record.verify_or_copy()
     return {"result": "sdk-preflight-passed", "path": str(root), "content_id": package.id,
+            **{key: package.manifest[key] for key in DLC_FIELDS if package.manifest.get(key)},
             "directory_files": len(package.sizes), "directory_bytes": sum(package.sizes.values()),
             "manifest_files": len(package.files), "manifest_bytes": package.sizes[MANIFEST],
             "definition_bytes": package.sizes[DEFINITION],
@@ -514,7 +530,10 @@ def discover(source_root, series_title):
     return [matches[index] for index in present]
 
 
-def merge(sources, output, content_id, title, description=None, limits=Limits(), source_root=None):
+def merge(sources, output, content_id, title, description=None, limits=Limits(), source_root=None,
+          *, required_dlc_app_ids=(), optional_dlc_app_ids=()):
+    extra_dlc = {"required_dlc_app_ids": required_dlc_app_ids, "optional_dlc_app_ids": optional_dlc_app_ids}
+    validate_dlc(extra_dlc, "merge")
     roots = [plain_path(path) for path in sources]
     require(bool(roots), "sources", "at least one character_pack is required")
     destination = plain_path(output)
@@ -555,6 +574,16 @@ def merge(sources, output, content_id, title, description=None, limits=Limits(),
     contents, _ = collect(packages)
     merged = {**base.definition, **contents, "pack_id": content_id, "title": title, "items": []}
     manifest = {**base.manifest, "content_id": content_id, "title": title}
+    # Merge all required IDs first so an optional declaration never weakens a part's requirement.
+    declarations = [package.manifest for package in packages] + [extra_dlc]
+    seen_dlc = set()
+    for key in DLC_FIELDS:
+        ids = {app_id for source in declarations for app_id in source.get(key, [])} - seen_dlc
+        if ids:
+            manifest[key] = sorted(ids)
+            seen_dlc.update(ids)
+        else:
+            manifest.pop(key, None)
     if description is not None:
         merged["description"] = manifest["description"] = description
     definition_bytes = json_bytes(merged)
@@ -613,6 +642,10 @@ def main(argv=None):
     combine.add_argument("--id", required=True, help="content_id for the new pack; choose an unused ID for testing")
     combine.add_argument("--title", required=True, help="title for the complete pack")
     combine.add_argument("--description", help="optional replacement description for the complete pack")
+    combine.add_argument("--required-dlc", type=int, action="append", default=[], choices=sorted(OFFICIAL_DLC_APP_IDS),
+                         help="additional DLC required for the whole pack (repeatable)")
+    combine.add_argument("--optional-dlc", type=int, action="append", default=[], choices=sorted(OFFICIAL_DLC_APP_IDS),
+                         help="additional DLC for optional content (repeatable)")
     checks.add_argument("directory", help="directory containing manifest.json")
     for command in (combine, checks):
         command.add_argument("--max-files", type=positive_int, help="optional stricter limit on manifest files[] entries")
@@ -630,7 +663,8 @@ def main(argv=None):
                 sources = discover(args.source_root, args.series_title)
             else:
                 combine.error("specify --base [--part ...] or --source-root with --series-title")
-            result = merge(sources, args.output, args.id, args.title, args.description, limits, args.source_root)
+            result = merge(sources, args.output, args.id, args.title, args.description, limits, args.source_root,
+                           required_dlc_app_ids=args.required_dlc, optional_dlc_app_ids=args.optional_dlc)
         else:
             result = preflight(args.directory, limits)
     except (ValueError, OSError) as exc:

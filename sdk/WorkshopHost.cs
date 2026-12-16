@@ -13,6 +13,9 @@ public static class WorkshopHost
     /// <summary>独立画布窗口、特效实例、桌面动画与领域演出、宿主配置组接口要求的最低宿主 API 版本。</summary>
     public const string ApiVersion15 = "1.5.0";
 
+    /// <summary>官方 DLC 授权查询与变更通知要求的最低宿主 API 版本。</summary>
+    public const string ApiVersion16 = "1.6.0";
+
     public const string Capability = "host";
     public const string ResultEvent = "host_result";
     public const string LoadedEvent = "mod_loaded";

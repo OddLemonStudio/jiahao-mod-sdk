@@ -4,7 +4,9 @@
 
 The C# author kit for Jiahao, maintained by OddLemonStudio.
 
-**SDK build: `1.5.1` (preview).** The host extension API remains `1.5.0` and is versioned separately from the game. See the [changelog and compatibility notes (Chinese)](CHANGELOG.md#151).
+**SDK 1.6.0 preview** adds [required and optional DLC](host-api.en.md#workshop-dlc), license queries and live change notifications. See the [changelog (Chinese)](CHANGELOG.md#160).
+
+Mods using the new manifest fields or API need a game build with host API 1.6.0. Check the target Steam branch before making such a Mod public. Mods using only existing features can keep their current minimum API version.
 
 This local preview supports C# game modes, pages, images and audio, community
 inventory and shops, practice tables, tasks, windows and package dependencies.
@@ -49,6 +51,7 @@ For a new mod, copy the example project or reference `Jiahao.ModSdk.dll` from a 
 
 | Example | What it demonstrates |
 | --- | --- |
+| [DLC status](examples/managed-dlc/DlcStatusMod.cs) | Query the optional Zihan DLC and update the game mode when its license changes |
 | [Desktop Chess Club](examples/managed-desktop-club/README.md) | HOHO submenu, pet shortcut, status row, and head badge with shared C# actions and disable cleanup |
 | [Chess Club](examples/managed-chess-club/README.md) | Persistent settings, a design workbench with embedded art and canvas, official button overrides, full Display page redraw and disable restoration |
 | [Community counter](examples/managed-community-counter/README.md) | Register a collectible and shop offer, buy it, open an independent inventory window |
@@ -106,6 +109,8 @@ python3 package_workshop.py \
   --id community_counter --title "Community counter" \
   --output /absolute/path/to/new-package
 ```
+
+Add `--required-dlc 5066260 --optional-dlc 5251570` to require the Supporter DLC and make the Zihan DLC optional. Omit both flags to keep the original package format. See the [working example](examples/managed-dlc/DlcStatusMod.cs).
 
 The output contains `manifest.json`, `content/plugin.dll` and the preview image.
 The manifest records the exact byte sizes and SHA-256 values. Submit the package

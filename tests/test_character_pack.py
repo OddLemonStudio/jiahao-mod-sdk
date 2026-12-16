@@ -1,6 +1,8 @@
 import hashlib
 import json
 from pathlib import Path
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -98,6 +100,51 @@ class CharacterPackTests(unittest.TestCase):
         self.assertEqual(result["directory_bytes"], sum(p.stat().st_size for p in self.output.rglob("*") if p.is_file()))
         self.assertEqual(result["contents"]["voice_files"], 3)
         self.assertEqual(pack.preflight(self.output), {k: v for k, v in result.items() if k != "sources"})
+
+    def test_merge_without_dlc_omits_both_fields(self):
+        self.merge()
+        manifest = json.loads((self.output / pack.MANIFEST).read_bytes())
+        self.assertNotIn("required_dlc_app_ids", manifest)
+        self.assertNotIn("optional_dlc_app_ids", manifest)
+
+    def test_merge_inherits_dlc_from_all_parts_and_required_takes_precedence(self):
+        for directory, field, ids in ((self.base, "optional_dlc_app_ids", [5066260]),
+                                      (self.action, "optional_dlc_app_ids", [5251570]),
+                                      (self.voice, "required_dlc_app_ids", [5066260])):
+            path = directory / pack.MANIFEST
+            path.write_bytes(pack.json_bytes({**json.loads(path.read_bytes()), field: ids}))
+        result = self.merge()
+        manifest = json.loads((self.output / pack.MANIFEST).read_bytes())
+        for data in (manifest, result, pack.preflight(self.output)):
+            self.assertEqual(data["required_dlc_app_ids"], [5066260])
+            self.assertEqual(data["optional_dlc_app_ids"], [5251570])
+
+    def test_invalid_dlc_in_input_fails_preflight_and_merge_before_writing(self):
+        path = self.base / pack.MANIFEST
+        original = json.loads(path.read_bytes())
+        for required, optional in (([5251570], [5251570]), ([], [5066260, 5066260]), ([999], []),
+                                   (["5251570"], []), ([], [True]), (5251570, []), ([], None)):
+            with self.subTest(required=required, optional=optional):
+                path.write_bytes(pack.json_bytes({**original, "required_dlc_app_ids": required,
+                                                  "optional_dlc_app_ids": optional}))
+                with self.assertRaisesRegex(pack.PackError, r"manifest.json.*dlc_app_ids"):
+                    pack.preflight(self.base)
+                with self.assertRaisesRegex(pack.PackError, r"manifest.json.*dlc_app_ids"):
+                    self.merge()
+                self.assertFalse(self.output.exists())
+
+    def test_merge_cli_dlc_flags(self):
+        command = [sys.executable, pack.__file__, "merge", "--base", str(self.base),
+                   "--output", str(self.output), "--id", "complete", "--title", "Complete",
+                   "--required-dlc", "5066260", "--optional-dlc"]
+        conflict = subprocess.run([*command, "5066260"], capture_output=True)
+        self.assertNotEqual(conflict.returncode, 0)
+        self.assertFalse(self.output.exists())
+        result = subprocess.run([*command, "5251570"], capture_output=True, check=True)
+        self.assertEqual(json.loads(result.stdout)["required_dlc_app_ids"], [5066260])
+        manifest = json.loads((self.output / pack.MANIFEST).read_bytes())
+        self.assertEqual(manifest["required_dlc_app_ids"], [5066260])
+        self.assertEqual(manifest["optional_dlc_app_ids"], [5251570])
 
     def test_merge_preserves_optional_action_frame_rate(self):
         for rate in (20, None):

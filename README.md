@@ -4,7 +4,9 @@
 
 嘉豪的 C# Mod 开发包，由 OddLemonStudio 维护。
 
-**SDK 构建版本：`1.5.1`（预览）。** 宿主扩展协议仍为 `1.5.0`，与嘉豪游戏版本分别编号。见[本版变更与兼容状态](CHANGELOG.md#151)。
+**SDK 1.6.0 预览版** 支持声明[必需和可选 DLC](host-api.md#workshop-dlc)，并在运行中查询授权、接收变化通知。[查看变更与兼容说明](CHANGELOG.md#160)。
+
+使用新字段或接口的 Mod 需要支持宿主 API 1.6.0 的游戏版本。转公开前，请确认目标 Steam 分支已经支持。只使用旧接口的 Mod 可以保留原来的最低 API 版本。
 
 这个预览版支持用 C# 创建玩法、页面、图片和音频，也能接入社区背包和商店、练习桌、任务、窗口与包依赖。开发者可以给支持扩展的官方窗口添加分页、启用自己的动画桌宠，并通过带版本的 JSON 接口修改开放的宿主方法。
 
@@ -41,6 +43,7 @@ dotnet build examples/managed-community-counter/CommunityCounterMod.csproj -c Re
 
 | 示例 | 演示内容 |
 | --- | --- |
+| [DLC 授权示例](examples/managed-dlc/README.md) | 查询可选的子涵 DLC，授权变化时更新玩法页面 |
 | [棋社桌面助手](examples/managed-desktop-club/README.md) | 注册 HOHO 子菜单、桌宠快捷按钮、状态行和头顶徽记，共用 C# 动作并在停用时清理 |
 | [棋社助手](examples/managed-chess-club/README.md) | 保存设置、创建带内嵌图片和画布的设计工作台、修改官方按钮、重绘显示页并在停用时恢复 |
 | [社区售货台](examples/managed-community-counter/README.md) | 注册收藏品和商店商品，购买后在独立背包窗口查看 |
@@ -84,6 +87,8 @@ python3 package_workshop.py \
   --id community_counter --title "社区售货台" \
   --output /absolute/path/to/new-package
 ```
+
+例如，加入 `--required-dlc 5066260 --optional-dlc 5251570` 表示整个 Mod 需要支持者 DLC，子涵 DLC 仅用于扩展功能。省略两个参数会保留旧包格式。详见[示例代码](examples/managed-dlc/DlcStatusMod.cs)。
 
 输出包括 `manifest.json`、`content/plugin.dll` 和预览图。清单记录准确的文件大小和 SHA-256。通过兼容游戏版本的创意工坊创作界面提交包。订阅和下载后，需要明确批准该创意工坊条目和 DLL 摘要。
 

@@ -9,6 +9,8 @@
 
 拟议 API 1.5.0 新增 `WorkshopCanvasWindows`、`WorkshopVisualEffects`、`WorkshopDesktopEffects` 和 `WorkshopHostSettings`。使用时在 `Describe()` 声明 `ApiVersion = WorkshopHost.ApiVersion15`。参数、事件和回执见[扩展协议草案](host-extensions.md)。
 
+SDK 1.6.0 预览版增加了 [DLC 授权查询和变更通知](#workshop-dlc)。这些接口需要支持 API 1.6.0 的游戏版本。只使用旧接口时可以保留原来的最低 API 版本。
+
 ## 调用和回调
 
 从 `OnEvent()` 返回相应方法创建的 `WorkshopCommand`。宿主操作在后续帧通过 `WorkshopEvents.HostResult` 返回结果，
@@ -25,6 +27,7 @@ return [WorkshopInventory.Grant("reward", itemId: "postcard", quantity: 2)];
 ## 按功能查找
 
 - [宿主发现与依赖](#host-discovery)
+- [DLC 授权](#workshop-dlc)
 - [宿主扩展 API 1.5.0 草案](#host-extensions-15)
 - [宿主方法补丁](#typed-method-patches)
 - [社区档案、物品与交易](#community-economy)
@@ -71,6 +74,22 @@ return [WorkshopInventory.Grant("reward", itemId: "postcard", quantity: 2)];
 | --- | --- | --- |
 | `WorkshopCommand ListMethods(string requestId)` | 列出允许打补丁的宿主方法及补丁阶段。 | 请求命令。成功回调含 `methods` 和 `stages`。 |
 | `WorkshopCommand GetStatus(string requestId)` | 读取当前 Mod 的补丁失败记录。 | 请求命令。成功回调的 `failures` 中每条记录含补丁 ID、方法、阶段及错误。 |
+
+<a id="workshop-dlc"></a>
+
+## DLC 授权
+
+### `WorkshopDlc`
+
+在 `Describe()` 中声明 `ApiVersion = WorkshopHost.ApiVersion16`、能力 `WorkshopCapabilities.Host` 和事件 `WorkshopEvents.HostResult`。[源码](sdk/WorkshopDlc.cs) · [打包参数和完整示例](host-api.md#workshop-dlc) · [English](host-api.en.md#workshop-dlc)
+
+| 方法签名 | 用途和参数 | 执行结果 |
+| --- | --- | --- |
+| `WorkshopCommand Query(string requestId, int appId)` | 查询官方 DLC 授权。可传 `WorkshopDlc.Zihan`（5251570）或 `WorkshopDlc.Supporter`（5066260）。 | `dlc.query` 的成功回调包含整数 `app_id` 和字符串 `state`。其他 ID 返回 `invalid_arguments`。 |
+
+每次加载时重新查询。只有 `owned` 表示确认拥有。`missing` 表示未拥有，`unknown` 表示暂时无法验证。后两种状态都应关闭对应的可选内容，保留基础玩法。拥有 DLC 后仍可能需要在游戏内解锁角色。
+
+订阅 `WorkshopEvents.DlcChanged`（`dlc_changed`）以接收运行期间的授权变化。`WorkshopEvent.Fields["app_id"]` 和 `WorkshopEvent.Fields["state"]` 都是字符串。必需 DLC 授权失效时宿主会停用 Mod，请勿依赖插件收到最后一次事件来执行清理。
 
 <a id="host-extensions-15"></a>
 

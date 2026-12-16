@@ -79,6 +79,9 @@ public static class WorkshopEvents
     /// <summary>开放的宿主配置组的实际值或状态发生变化。字段为 group，可用 WorkshopHostSettings.GetGroup 重读快照。</summary>
     public const string HostSettingsChanged = "host_settings_changed";
 
+    /// <summary>官方 DLC 授权变化。字段为 app_id 和 state，取值为 owned、missing 或 unknown。需要 host 能力。</summary>
+    public const string DlcChanged = "dlc_changed";
+
     /// <summary>玩家点击 Mod 菜单动作时触发。Fields 包含 action_id，菜单树动作还包含 menu_id。</summary>
     public const string MenuAction = "menu_action";
 

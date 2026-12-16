@@ -1,5 +1,15 @@
 # 嘉豪 Mod SDK 变更记录
 
+<a id="160"></a>
+
+## 1.6.0 预览 · 2026-12-16
+
+- [插件打包工具](package_workshop.py)和[角色包工具](character-packs.md)支持 `--required-dlc` 与 `--optional-dlc`。支持子涵（5251570）和支持者（5066260）两项官方 DLC。未声明时保持旧清单格式。
+- [DLC 授权示例](examples/managed-dlc/README.md)展示如何使用 `WorkshopDlc.Query` 读取授权，以及如何通过 `WorkshopEvents.DlcChanged` 响应变化。只有 `owned` 表示已确认拥有。游戏内角色解锁进度单独判断。
+- 使用新接口时声明 `WorkshopHost.ApiVersion16`、`host` 能力和 `host_result` 事件。旧 Mod 可以保留原来的最低 API 版本。程序集标识版本继续使用 `1.0.0.0`。
+
+SDK 和 Steam 游戏分别更新。使用新清单字段或接口前，请确认目标游戏版本支持宿主 API 1.6.0。旧版游戏可能拒绝加载新包，或无法执行声明的 DLC 限制。详见[授权与兼容说明](host-api.md#workshop-dlc)。
+
 <a id="151"></a>
 
 ## 1.5.1 预览 · 2026-12-01
